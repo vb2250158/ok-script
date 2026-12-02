@@ -8,11 +8,11 @@ from unittest.mock import Mock, patch
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 from PySide6.QtCore import QEvent, Qt, QTimer
-from qt_helpers import mouse_click
-from PySide6.QtWidgets import QApplication, QCheckBox
+from qt_helpers import mouse_click, wait
+from PySide6.QtWidgets import QApplication, QCheckBox, QScrollArea
 
 from ok import og
-from ok.ui.qt.kit import Dialog
+from ok.ui.qt.kit import Dialog, Table
 from ok.ui.qt.tasks import tasks_page as page_module
 from ok.ui.qt.tasks.config_editors import (DropDownEditor, ListEditor, LineEditEditor, MultiSelectionEditor,
                                            NumberEditor, SwitchEditor, TextEditEditor, config_editor)
@@ -212,6 +212,24 @@ class TestConfigForm(QtTestCase):
         for editor in (flag, count, pick):
             editor.deleteLater()
 
+    def test_reset_shrinks_wrapped_list_at_same_width(self):
+        task = FakeTask("List", config={"Items": []})
+        task.config["Items"] = [f"List item {index}" for index in range(24)]
+        form = ConfigForm(task, task.config, task.default_config, {}, {})
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(form)
+        self.show(scroll, 530, 500)
+        row = form.config_widget_by_key["Items"]
+        width, expanded_height = row.width(), row.height()
+
+        form.reset_clicked()
+        wait(20)
+
+        self.assertEqual([], task.config["Items"])
+        self.assertEqual(width, row.width())
+        self.assertLess(row.height(), expanded_height)
+
     def test_sub_configs_follow_the_controlling_value(self):
         default = {"Target": "Tacet", "Tacet Index": 7, "Nest": False}
         config_type = {"Target": {"type": "drop_down", "options": ["Tacet", "Forgery"],
@@ -242,6 +260,33 @@ class TestConfigForm(QtTestCase):
         self.assertEqual(["A", "B"], task.config["Features"])
         self.assertFalse(form.config_widget_by_key["B Setting"].isHidden())
         self.assertIsInstance(boxes[0], QCheckBox)
+
+    def test_multi_selection_wraps_when_available_width_shrinks(self):
+        task = FakeTask("Choices", config={"Options": []}, config_type={
+            "Options": {"type": "multi_selection", "options": ["A", "B"]},
+        })
+        form = ConfigForm(task, task.config, task.default_config, {}, task.config_type)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setWidget(form)
+        self.show(scroll, 500, 300)
+        row = form.config_widget_by_key["Options"]
+        first, second = row.check_boxes
+        self.assertEqual(first.y(), second.y())
+        self.assertLess(row.control.width(), 300)
+
+        scroll.resize(form.minimumSizeHint().width() + 2 * scroll.frameWidth(), scroll.height())
+        wait(20)
+
+        self.assertLess(first.y(), second.y())
+        self.assertLessEqual(row.width(), scroll.viewport().width())
+        self.assertTrue(row.control.rect().contains(second.geometry()))
+
+        scroll.resize(500, scroll.height())
+        wait(20)
+
+        self.assertEqual(first.y(), second.y())
 
     def test_empty_config_shows_a_note(self):
         task = FakeTask("Empty", config={})
@@ -395,6 +440,7 @@ class TestTasksPage(QtTestCase):
         page.detail.refresh()
         self.assertTrue(page.detail.tabs.item("info").isVisibleTo(page.detail))
         page.detail.tabs.set_current("info")
+        self.assertIsInstance(page.detail.info_table, Table)
         self.assertEqual("3", page.detail.info_table.item(0, 1).text())
 
     def test_filter_tabs_follow_kinds_and_groups(self):
@@ -461,6 +507,46 @@ class TestTasksPage(QtTestCase):
         self.assertEqual([], values)
         self.assertEqual(0, scroll_bar.value())
 
+    def test_switching_filter_keeps_selected_row_in_view(self):
+        tasks = [FakeTask(f"Task {index}") for index in range(25)]
+        page = self.make_page(tasks, [FakeTask("Trigger")])
+        selected = tasks[-1]
+        scroll = page.onetime_section.scroll
+        bar = scroll.verticalScrollBar()
+        page.select_task(selected)
+        wait(30)
+        self.assertGreater(bar.value(), 0)
+
+        page.set_filter(KIND_ONETIME)
+        wait(30)
+        self.assertIs(selected, page.selected_task)
+        row = page.rows[selected]
+        self.assertTrue(scroll.viewport().rect().contains(row.mapTo(scroll.viewport(), row.rect().center())))
+
+        bar.setValue(0)
+        page.select_task(selected)
+        wait(30)
+        self.assertGreater(bar.value(), 0)
+
+    def test_switching_back_to_short_group_clears_scrollbar_before_repaint(self):
+        tasks = [FakeTask(f"City {index}", group="City") for index in range(5)]
+        tasks += [FakeTask(f"Other {index}") for index in range(25)]
+        page = self.make_page(tasks, [FakeTask(f"Trigger {index}") for index in range(6)])
+        scroll = page.onetime_section.scroll
+        bar = scroll.verticalScrollBar()
+
+        page.set_filter(KIND_ONETIME)
+        QApplication.processEvents()
+        self.assertTrue(bar.isVisible())
+        page.set_filter(KIND_TRIGGER)
+        QApplication.processEvents()
+        self.assertFalse(page.trigger_section.scroll.verticalScrollBar().isVisible())
+
+        page.set_filter("group:City")
+        self.assertEqual(0, bar.maximum())
+        self.assertFalse(bar.isVisible())
+        self.assertEqual(scroll.width(), scroll.viewport().width())
+
     def test_single_category_section_shows_the_category(self):
         daily = FakeTask("Daily", group="Daily Activities")
         page = self.make_page([daily], [FakeTask("Combat")])
@@ -478,13 +564,16 @@ class TestTasksPage(QtTestCase):
         self.assertTrue(reopened.trigger_section.isHidden())
 
     def test_task_list_updates_rebuild_the_page(self):
-        daily = FakeTask("Daily")
+        daily = FakeTask("Daily", config={"Flag": True})
         page = self.make_page([daily])
         added = FakeTask("Added")
         og.executor.onetime_tasks.append(added)
+        daily.config_type = {"Flag": {"hidden": True}}
         page.refresh_tasks()
         self.assertIn(added, page.rows)
         self.assertIs(daily, page.selected_task)
+        self.assertTrue(page.rows[daily].property("selected"))
+        self.assertTrue(page.detail.form.is_empty)
 
 
 if __name__ == "__main__":

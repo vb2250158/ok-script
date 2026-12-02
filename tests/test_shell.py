@@ -32,12 +32,18 @@ def make_executor(**overrides):
 
 
 def make_device_manager(device=None, capture=None, interaction=None, methods=None):
-    return SimpleNamespace(
+    from ok.device.DeviceManager import DeviceManager
+
+    manager = SimpleNamespace(
         get_preferred_device=lambda: device,
         get_preferred_capture=lambda: capture,
         windows_capture_config=methods or {},
+        child_session_config=None,
         config={"interaction": interaction, "capture": capture},
     )
+    manager.available_capture_methods = lambda d=None: DeviceManager.available_capture_methods(manager, d)
+    manager.available_interaction_methods = lambda d=None: DeviceManager.available_interaction_methods(manager, d)
+    return manager
 
 
 class TestRunState(unittest.TestCase):
@@ -220,6 +226,51 @@ class TestStartControllerCancel(unittest.TestCase):
         # The run bar's Cancel drops every waiting task.
         controller.cancel_start()
         self.assertFalse(controller.is_task_pending(other))
+
+    def test_direct_do_start_keeps_the_task_pending_until_launch_finishes(self):
+        from ok.core import start_controller as module
+        controller = module.StartController.__new__(module.StartController)
+        task = SimpleNamespace(name="demo")
+        seen = []
+
+        def fake_do_start(started_task, exit_after):
+            seen.append((started_task, controller.is_task_pending(started_task)))
+            return True
+
+        # Headless run_task calls do_start directly; the task must be pending while
+        # the game launches, or _do_start drops it as "cancelled".
+        with patch.object(controller, "_do_start", side_effect=fake_do_start):
+            self.assertTrue(controller.do_start(task))
+        self.assertEqual([(task, True)], seen)
+        self.assertFalse(controller.is_task_pending(task))
+
+    def test_task_index_is_tracked_while_the_game_starts(self):
+        from ok.core import start_controller as module
+        controller = module.StartController.__new__(module.StartController)
+        controller.handler = SimpleNamespace(post=Mock())
+        task = SimpleNamespace(name="demo")
+        with patch.object(module.og, "executor", SimpleNamespace(onetime_tasks=[task]), create=True):
+            controller.start(0)
+
+        # The index is resolved to the task object, so the launch it requested can
+        # still find the task in pending instead of dropping it as "cancelled".
+        self.assertTrue(controller.is_task_pending(task))
+
+        posted = controller.handler.post.call_args[0][0]
+        with patch.object(controller, "_do_start", return_value=True) as do_start:
+            self.assertTrue(posted())
+            do_start.assert_called_once_with(task, False)
+
+    def test_invalid_task_index_is_reported_by_do_start(self):
+        from ok.core import start_controller as module
+        controller = module.StartController.__new__(module.StartController)
+        controller.handler = SimpleNamespace(post=Mock())
+        with patch.object(module.og, "executor", SimpleNamespace(onetime_tasks=[]), create=True):
+            controller.start(3)
+
+        # Unknown indexes keep the old behaviour: nothing is tracked as pending and
+        # the invalid index still reaches _do_start, which reports the failure.
+        self.assertEqual([], controller._pending[1])
 
 
 class ShellWidgetTestCase(unittest.TestCase):

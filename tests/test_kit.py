@@ -2,17 +2,18 @@ import ast
 import os
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer
-from PySide6.QtGui import QColor, QIcon, QImage
+from PySide6.QtCore import QAbstractAnimation, QEvent, QObject, QPoint, QPointF, QSize, Qt, QTimer
+from PySide6.QtGui import QColor, QIcon, QImage, QMouseEvent, QPalette
 from qt_helpers import key_click, mouse_click, wait
-from PySide6.QtWidgets import QApplication, QLabel, QWidget
+from PySide6.QtWidgets import QApplication, QComboBox, QLabel, QListView, QScrollArea, QWidget
 
 from ok.ui.qt.kit import (Button, ComboBox, Dialog, FlowLayout, ICON_NAMES, Label, NumberBox, Pill, ProgressRing,
-                          SettingGroup, SettingRow, StatusDot, Switch, TabStrip, Theme, Toast, icon, load_icon,
+                          SettingGroup, SettingRow, StatusDot, Switch, TabStrip, Table, Theme, Toast, icon, load_icon,
                           set_toast_anchor, show_toast, theme)
 from ok.ui.qt.kit.theme import contrast_ratio, readable_accent
 from ok.ui.qt.kit.icons import tinted_icon
@@ -246,6 +247,89 @@ class TestIcons(KitTestCase):
 
 
 class TestWidgets(KitTestCase):
+    def test_table_clips_selection_at_the_bottom_corners(self):
+        table = Table(20, 2)
+        table.resize(450, 200)
+        table.verticalHeader().hide()
+        table.horizontalHeader().setStretchLastSection(True)
+        self.host(table)
+        table.scrollToBottom()
+        viewport = table.viewport()
+        QApplication.sendEvent(viewport, QEvent(QEvent.Type.Leave))
+        bounds = viewport.geometry()
+
+        def sample_colors():
+            image = table.grab().toImage()
+            scale = image.devicePixelRatio()
+            points = (bounds.bottomLeft(), bounds.bottomRight(), bounds.bottomRight() - QPoint(40, 3))
+            return [image.pixelColor(round(point.x() * scale), round(point.y() * scale)) for point in points]
+
+        idle = sample_colors()
+        table.selectRow(table.rowCount() - 1)
+        selected = sample_colors()
+
+        self.assertEqual(idle[:2], selected[:2])
+        self.assertNotEqual(idle[2], selected[2])
+
+    def test_table_draws_only_inner_dividers(self):
+        table = Table(3, 2)
+        table.resize(450, 200)
+        table.verticalHeader().hide()
+        self.host(table)
+        QApplication.sendEvent(table.viewport(), QEvent(QEvent.Type.Leave))
+        image = table.grab().toImage()
+        scale = image.devicePixelRatio()
+
+        def pixel(x, y):
+            return image.pixelColor(round(x * scale), round(y * scale))
+
+        body = table.viewport().geometry()
+        row_y = body.top() + table.rowViewportPosition(1) + table.rowHeight(1) // 2
+        first_edge = body.left() + table.columnViewportPosition(0) + table.columnWidth(0) - 1
+        last_edge = body.left() + table.columnViewportPosition(1) + table.columnWidth(1) - 1
+        self.assertNotEqual(pixel(first_edge + 4, row_y), pixel(first_edge, row_y))
+        self.assertEqual(pixel(last_edge + 4, row_y), pixel(last_edge, row_y))
+
+        header = table.horizontalHeader().geometry()
+        header_y = header.top() + header.height() // 2
+        header_edge = header.left() + table.columnWidth(0) - 1
+        self.assertEqual(pixel(header_edge + 4, header_y), pixel(header_edge, header_y))
+
+    def test_table_overlay_scrollbar_follows_the_view(self):
+        table = Table(50, 2)
+        table.resize(450, 200)
+        table.horizontalHeader().setStretchLastSection(True)
+        self.host(table)
+        scroll = table.verticalScrollBar()
+        overlay = table._scrollbar_overlay
+
+        self.assertTrue(overlay.isVisible())
+        self.assertEqual((scroll.minimum(), scroll.maximum()), (overlay.minimum(), overlay.maximum()))
+        overlay.setValue(overlay.maximum() // 2)
+        self.assertEqual(overlay.value(), scroll.value())
+        scroll.setValue(0)
+        self.assertEqual(0, overlay.value())
+        last = table.visualRect(table.model().index(0, 1))
+        self.assertEqual(overlay.width(), table._overlay_inset(last))
+
+        table.setRowCount(1)
+        QApplication.processEvents()
+        self.assertFalse(overlay.isVisible())
+        self.assertEqual(0, table._overlay_inset(last))
+
+    def test_table_tracks_the_hovered_row(self):
+        table = Table(5, 2)
+        table.resize(450, 300)
+        self.host(table)
+        viewport = table.viewport()
+        y = table.rowViewportPosition(2) + table.rowHeight(2) // 2
+        QApplication.sendEvent(viewport, QMouseEvent(
+            QEvent.Type.MouseMove, QPointF(20, y), viewport.mapToGlobal(QPointF(20, y)),
+            Qt.MouseButton.NoButton, Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier))
+        self.assertEqual(2, table._hovered_row)
+        QApplication.sendEvent(viewport, QEvent(QEvent.Type.Leave))
+        self.assertEqual(-1, table._hovered_row)
+
     def test_kit_class_names_are_visible_to_stylesheets(self):
         self.assertEqual("Button", Button("x").metaObject().className())
         self.assertEqual("SettingRow", SettingRow("x").metaObject().className())
@@ -320,6 +404,232 @@ class TestWidgets(KitTestCase):
         combo = ComboBox(["A", "B"])
         self.assertEqual(2, combo.count())
 
+    def test_combo_box_at_preferred_width_displays_every_label(self):
+        combo = ComboBox(["Short", "WWWWWW"])
+        self.host(combo)
+        combo.resize(combo.sizeHint())
+        for index in range(combo.count()):
+            combo.setCurrentIndex(index)
+            self.assertEqual(combo.currentText(), combo._elided_text(combo._label_option()))
+
+    def test_combo_box_popup_centers_and_fits_longest_item(self):
+        self.set_combo_animation_enabled(False)
+        combo = ComboBox(["Short", "A longer choice with details"])
+        self.host(combo)
+        combo.setFixedWidth(100)
+        screen = combo.screen().availableGeometry()
+        combo.move(combo.parentWidget().mapFromGlobal(screen.center()) - QPoint(combo.width() // 2, 50))
+
+        combo.showPopup()
+        view = combo.view()
+        popup = view.window()
+        self.assertEqual(100, combo.width())
+        self.assertGreaterEqual(view.viewport().width(), view.sizeHintForColumn(combo.modelColumn()))
+        self.assertLessEqual(abs(popup.geometry().center().x() - combo.mapToGlobal(combo.rect().center()).x()), 1)
+        self.assertEqual(combo.mapToGlobal(QPoint(0, combo.height())).y() + 2, popup.y())
+        key_click(view, Qt.Key.Key_Down)
+        key_click(view, Qt.Key.Key_Return)
+        self.assertEqual(1, combo.currentIndex())
+        self.assertFalse(popup.isVisible())
+
+        combo.setItemText(0, "A")
+        combo.setItemText(1, "B")
+        combo.showPopup()
+        self.assertEqual(combo.width(), popup.width())
+        self.assertEqual(combo.mapToGlobal(QPoint()).x(), popup.x())
+        combo.hidePopup()
+
+    def test_combo_box_popup_respects_visible_item_limit(self):
+        self.set_combo_animation_enabled(False)
+        items = [f"Choice {index:02}" for index in range(20)]
+        combo = ComboBox(items)
+        self.host(combo)
+        combo.setMaxVisibleItems(4)
+        combo.showPopup()
+        view = combo.view()
+        capped_height = view.window().height()
+        self.assertGreater(view.verticalScrollBar().maximum(), 0)
+        combo.hidePopup()
+
+        combo.clear()
+        combo.addItems(items[:4])
+        combo.showPopup()
+        self.assertEqual(capped_height, view.window().height())
+        self.assertEqual(0, view.verticalScrollBar().maximum())
+        combo.hidePopup()
+
+    def test_combo_box_popup_keeps_generic_theme_for_native_and_replacement_views(self):
+        self.set_combo_animation_enabled(False)
+        native = QComboBox()
+        custom = ComboBox()
+        custom.setView(QListView())
+        for combo in (native, custom):
+            with self.subTest(combo=type(combo).__name__):
+                self.host(combo)
+                combo.addItem("Choice")
+                combo.show()
+                combo.showPopup()
+                try:
+                    highlight = combo.view().palette().color(QPalette.ColorRole.Highlight)
+                    self.assertLess(highlight.alpha(), 255)
+                    highlight.setAlpha(255)
+                    self.assertEqual(theme.accent(), highlight)
+                finally:
+                    combo.hidePopup()
+
+    def test_combo_box_popup_keeps_last_item_clear_of_bottom_border_in_nested_theme_roots(self):
+        self.set_combo_animation_enabled(False)
+        scroll = QScrollArea()
+        scroll.resize(360, 200)
+        self.host(scroll)
+        theme.install(scroll)
+        content = QWidget()
+        scroll.setWidget(content)
+        combo = ComboBox(["Short", "A longer route with multiple checkpoints", "Another route"])
+        combo.setParent(content)
+        combo.setFixedWidth(100)
+        combo.setCurrentIndex(combo.count() - 1)
+        combo.show()
+
+        combo.showPopup()
+        self.addCleanup(combo.hidePopup)
+        QApplication.processEvents()
+        view = combo.view()
+        popup = view.window()
+        picture = popup.grab()
+        image = picture.toImage()
+        scale = picture.devicePixelRatio()
+        x = image.width() // 2
+        self.assertGreater(popup.width(), combo.width())
+        self.assertEqual(theme.color("surface_alt"), image.pixelColor(x, round(4 * scale)))
+
+        row = view.visualRect(view.currentIndex())
+        center = view.viewport().mapTo(popup, row.center())
+        selected = image.pixelColor(image.width() - round(16 * scale), round(center.y() * scale))
+        self.assertEqual(255, selected.alpha())
+        self.assertGreater(selected.value(), theme.color("surface_alt").value())
+        last_row_bottom = view.viewport().mapTo(popup, row.bottomLeft()).y()
+        self.assertGreaterEqual(popup.rect().bottom() - last_row_bottom, 4)
+        self.assertEqual(theme.color("surface_alt"), image.pixelColor(x, round((last_row_bottom + 2) * scale)))
+
+    def test_combo_box_popup_clamps_at_screen_edges(self):
+        self.set_combo_animation_enabled(False)
+        long_text = "A very long route description " * 30
+        combo = ComboBox(["Short", long_text])
+        self.host(combo)
+        combo.setFixedWidth(100)
+        screen = combo.screen().availableGeometry()
+        combo.move(combo.parentWidget().mapFromGlobal(screen.bottomRight()) - QPoint(combo.width(), combo.height()))
+        combo.setCurrentIndex(1)
+
+        combo.showPopup()
+        view = combo.view()
+        popup = view.window()
+        self.assertTrue(screen.contains(popup.geometry()))
+        self.assertEqual(screen.width() - 100, popup.width())
+        self.assertEqual(combo.mapToGlobal(QPoint()).y() - 3, popup.geometry().bottom())
+        self.assertLess(view.viewport().width(), view.sizeHintForColumn(combo.modelColumn()))
+
+        combo.hidePopup()
+
+    def test_combo_box_popup_slides_in_single_window(self):
+        combo = ComboBox(["A", "B", "C"])
+        self.host(combo)
+        self.set_combo_animation_enabled(True)
+        popup = combo.view().window()
+        self.assertTrue(popup.windowFlags() & Qt.WindowType.FramelessWindowHint)
+        self.assertTrue(popup.windowFlags() & Qt.WindowType.NoDropShadowWindowHint)
+        self.assertTrue(popup.testAttribute(Qt.WidgetAttribute.WA_TranslucentBackground))
+
+        QApplication.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, False)
+        combo.showPopup()
+        rest_position = combo.view().pos()
+        combo.hidePopup()
+        QApplication.setEffectEnabled(Qt.UIEffect.UI_AnimateCombo, True)
+
+        was_animated = QApplication.isEffectEnabled(Qt.UIEffect.UI_AnimateCombo)
+        combo.showPopup()
+        self.assertEqual(was_animated, QApplication.isEffectEnabled(Qt.UIEffect.UI_AnimateCombo))
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(QAbstractAnimation.State.Running, combo._popup_animation.state())
+        self.assertNotIn("QRollEffect", [w.metaObject().className() for w in QApplication.topLevelWidgets()])
+
+        wait(220)
+        self.assertEqual(QAbstractAnimation.State.Stopped, combo._popup_animation.state())
+        self.assertEqual(rest_position, combo.view().pos())
+        self.assertEqual(1.0, popup.windowOpacity())
+        self.assertTrue(popup.layout().isEnabled())
+
+        combo.hidePopup()
+        combo.showPopup()
+        self.assertEqual(QAbstractAnimation.State.Running, combo._popup_animation.state())
+        combo.showPopup()
+        self.assertEqual(QAbstractAnimation.State.Running, combo._popup_animation.state())
+        combo.hidePopup()
+        self.assertEqual(QAbstractAnimation.State.Stopped, combo._popup_animation.state())
+        self.assertEqual(rest_position, combo.view().pos())
+        self.assertEqual(1.0, popup.windowOpacity())
+        self.assertTrue(popup.layout().isEnabled())
+
+    def test_combo_box_respects_disabled_animation(self):
+        self.set_combo_animation_enabled(False)
+        combo = ComboBox(["A", "B"])
+        self.host(combo)
+        combo.showPopup()
+        popup = combo.view().window()
+        self.assertTrue(popup.isVisible())
+        self.assertEqual(QAbstractAnimation.State.Stopped, combo._popup_animation.state())
+        self.assertEqual(1.0, popup.windowOpacity())
+        self.assertTrue(popup.layout().isEnabled())
+        combo.hidePopup()
+
+    def test_failed_popup_show_restores_opacity_and_effect(self):
+        self.set_combo_animation_enabled(True)
+        combo = ComboBox(["A", "B"])
+        self.host(combo)
+        popup = combo.view().window()
+        with mock.patch.object(QComboBox, "showPopup", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                combo.showPopup()
+        self.assertTrue(QApplication.isEffectEnabled(Qt.UIEffect.UI_AnimateCombo))
+        self.assertEqual(1.0, popup.windowOpacity())
+        self.assertIsNone(combo._popup_rest_position)
+
+    def test_popup_over_the_combo_keeps_its_vertical_position(self):
+        self.set_combo_animation_enabled(True)
+        combo = ComboBox(["A", "B", "C"])
+        self.host(combo)
+        popup = combo.view().window()
+        center = combo.mapToGlobal(combo.rect().center()).y()
+
+        def show_centered_over_combo(_combo):
+            popup.show()
+            popup.setGeometry(combo.mapToGlobal(combo.rect().topLeft()).x(), center - 20, 120, 40)
+
+        with mock.patch.object(QComboBox, "showPopup", show_centered_over_combo):
+            combo.showPopup()
+        self.assertEqual(center - 20, popup.y())
+        self.assertEqual(QAbstractAnimation.State.Stopped, combo._popup_animation.state())
+        combo.hidePopup()
+
+    def test_empty_combo_does_not_start_popup_animation(self):
+        self.set_combo_animation_enabled(True)
+        combo = ComboBox()
+        self.host(combo)
+        combo.showPopup()
+        popup = combo.view().window()
+        self.assertFalse(popup.isVisible())
+        self.assertEqual(QAbstractAnimation.State.Stopped, combo._popup_animation.state())
+        self.assertEqual(1.0, popup.windowOpacity())
+
+    def set_combo_animation_enabled(self, enabled):
+        general = Qt.UIEffect.UI_General
+        animate_combo = Qt.UIEffect.UI_AnimateCombo
+        self.addCleanup(QApplication.setEffectEnabled, general, QApplication.isEffectEnabled(general))
+        QApplication.setEffectEnabled(general, True)
+        self.addCleanup(QApplication.setEffectEnabled, animate_combo, QApplication.isEffectEnabled(animate_combo))
+        QApplication.setEffectEnabled(animate_combo, enabled)
+
     def test_setting_group_marks_first_row(self):
         group = SettingGroup("Farming")
         first = group.add_row(SettingRow("One", control=ComboBox(["A"])))
@@ -374,6 +684,80 @@ class TestWidgets(KitTestCase):
             flow.addWidget(label)
         width = labels[0].sizeHint().width() * 2 + 30
         self.assertGreater(flow.heightForWidth(width), flow.heightForWidth(width * 10))
+
+    def test_flow_layout_repositions_widgets_when_they_show(self):
+        holder = QWidget()
+        holder.resize(400, 150)
+        flow = FlowLayout(holder)
+        self.host(holder)
+        widgets = [QWidget() for _ in range(3)]
+        for widget in widgets:
+            widget.setFixedSize(85, 100)
+            flow.addWidget(widget)
+
+        QApplication.processEvents()
+        QApplication.processEvents()
+        first, middle, last = widgets
+        self.assertIs(first, holder.childAt(10, 10))
+        self.assertGreater(last.x(), middle.x())
+
+        middle.hide()
+        QApplication.processEvents()
+        self.assertEqual(first.width() + flow.spacing(), last.x())
+        middle.show()
+        QApplication.processEvents()
+        self.assertGreater(last.x(), middle.x())
+
+    def test_flow_layout_repositions_widgets_after_removal(self):
+        holder = QWidget()
+        holder.resize(400, 150)
+        flow = FlowLayout(holder)
+        first, middle, last = (QWidget() for _ in range(3))
+        for widget in (first, middle, last):
+            widget.setFixedSize(85, 100)
+            flow.addWidget(widget)
+        self.host(holder)
+
+        flow.removeWidget(middle)
+        middle.hide()
+        QApplication.processEvents()
+
+        self.assertEqual(2, flow.count())
+        self.assertEqual(first.width() + flow.spacing(), last.x())
+        self.assertIs(last, holder.childAt(last.geometry().center()))
+
+    def test_flow_layout_keeps_space_for_retained_hidden_widget(self):
+        holder = QWidget()
+        holder.resize(400, 150)
+        flow = FlowLayout(holder)
+        first, middle, last = (QWidget() for _ in range(3))
+        for widget in (first, middle, last):
+            widget.setFixedSize(85, 100)
+            flow.addWidget(widget)
+        policy = middle.sizePolicy()
+        policy.setRetainSizeWhenHidden(True)
+        middle.setSizePolicy(policy)
+        self.host(holder)
+
+        middle.hide()
+        QApplication.processEvents()
+
+        self.assertEqual(2 * (first.width() + flow.spacing()), last.x())
+
+    def test_flow_layout_minimum_size_ignores_hidden_widgets(self):
+        holder = QWidget()
+        flow = FlowLayout(holder)
+        narrow, wide = QWidget(), QWidget()
+        narrow.setFixedSize(80, 20)
+        wide.setFixedSize(600, 20)
+        flow.addWidget(narrow)
+        flow.addWidget(wide)
+        self.host(holder)
+
+        wide.hide()
+        QApplication.processEvents()
+
+        self.assertEqual(80, flow.minimumSize().width())
 
 
 class _WindowShowRecorder(QObject):
