@@ -1,5 +1,7 @@
 # ok-script
 
+此仓库保留官方主线，并在独立分支维护录屏演示扩展。分支用途、当前状态与开发方向见[本仓库说明](docs/maintainers/fork.md)。
+
 **简体中文** | [English](README_en.md)
 
 **Vibe Coding 自动化框架**
