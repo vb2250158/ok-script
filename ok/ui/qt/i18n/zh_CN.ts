@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="zh_CN" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -101,6 +100,10 @@
         <message>
             <source>Azur Promilia</source>
             <translation>蓝色星原：旅谣</translation>
+        </message>
+        <message>
+            <source>Update source</source>
+            <translation>更新源</translation>
         </message>
     </context>
     <context>
@@ -4244,6 +4247,172 @@ Critical: sound even in silent mode</source>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>游戏：{title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>此 Windows 账户没有密码，Windows 只允许无密码账户在本机直接登录，不能登录子会话。请为 Windows 账户设置密码后再启动。</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>远程桌面服务已重启，正在重新连接子会话...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>远程桌面服务没有重新启动，请稍后再次启动子会话。</translation>
+        </message>
+    </context>
+    <context>
+        <name>MirrorChyanCard</name>
+        <message>
+            <source>MirrorChyan</source>
+            <translation>Mirror酱</translation>
+        </message>
+        <message>
+            <source>Download server</source>
+            <translation>下载服务器</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has expired.</source>
+            <translation>CDK 已过期。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is invalid.</source>
+            <translation>CDK 无效。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has reached today's download limit.</source>
+            <translation>CDK 已达到今日下载次数上限。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is not for this app.</source>
+            <translation>该 CDK 不适用于此应用。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is blocked.</source>
+            <translation>CDK 已被封禁。</translation>
+        </message>
+        <message>
+            <source>MirrorChyan did not accept the CD-KEY (code {code}).</source>
+            <translation>Mirror酱未接受该 CDK（错误码 {code}）。</translation>
+        </message>
+        <message>
+            <source>MirrorChyan CD-KEY</source>
+            <translation>Mirror酱 CDK</translation>
+        </message>
+        <message>
+            <source>Buy CD-KEY</source>
+            <translation>购买 CDK</translation>
+        </message>
+        <message>
+            <source>Checking the CD-KEY…</source>
+            <translation>正在验证 CDK…</translation>
+        </message>
+        <message>
+            <source>Could not reach MirrorChyan: {error}</source>
+            <translation>无法连接 Mirror酱：{error}</translation>
+        </message>
+        <message>
+            <source>CD-KEY saved, valid until {date}.</source>
+            <translation>CDK 已保存，有效期至 {date}。</translation>
+        </message>
+        <message>
+            <source>CD-KEY saved.</source>
+            <translation>CDK 已保存。</translation>
+        </message>
+        <message>
+            <source>Download updates from</source>
+            <translation>更新下载源</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>保存</translation>
+        </message>
+        <message>
+            <source>A CD-KEY is saved; enter another to replace it</source>
+            <translation>已保存 CDK，输入新的 CDK 可替换</translation>
+        </message>
+        <message>
+            <source>MirrorChyan needs a CD-KEY to download updates; without one, updates download from the next source.</source>
+            <translation>Mirror酱需要 CDK 才能下载更新；没有 CDK 时将从下一个下载源下载。</translation>
+        </message>
+        <message>
+            <source>A MirrorChyan CD-KEY is saved.</source>
+            <translation>已保存 Mirror酱 CDK。</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateSourceDialog</name>
+        <message>
+            <source>MirrorChyan</source>
+            <translation>Mirror酱</translation>
+        </message>
+        <message>
+            <source>Download server</source>
+            <translation>下载服务器</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has expired.</source>
+            <translation>CDK 已过期。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is invalid.</source>
+            <translation>CDK 无效。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has reached today's download limit.</source>
+            <translation>CDK 已达到今日下载次数上限。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is not for this app.</source>
+            <translation>该 CDK 不适用于此应用。</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is blocked.</source>
+            <translation>CDK 已被封禁。</translation>
+        </message>
+        <message>
+            <source>MirrorChyan did not accept the CD-KEY (code {code}).</source>
+            <translation>Mirror酱未接受该 CDK（错误码 {code}）。</translation>
+        </message>
+        <message>
+            <source>MirrorChyan CD-KEY</source>
+            <translation>Mirror酱 CDK</translation>
+        </message>
+        <message>
+            <source>Buy CD-KEY</source>
+            <translation>购买 CDK</translation>
+        </message>
+        <message>
+            <source>Checking the CD-KEY…</source>
+            <translation>正在验证 CDK…</translation>
+        </message>
+        <message>
+            <source>Could not reach MirrorChyan: {error}</source>
+            <translation>无法连接 Mirror酱：{error}</translation>
+        </message>
+        <message>
+            <source>Choose the update source</source>
+            <translation>选择更新源</translation>
+        </message>
+        <message>
+            <source>Where should updates be downloaded from? You can change this later on the About page.</source>
+            <translation>从哪里下载更新？之后可以在“关于”页面中更改。</translation>
+        </message>
+        <message>
+            <source>Confirm</source>
+            <translation>确定</translation>
+        </message>
+        <message>
+            <source>Fast downloads, needs a CD-KEY.</source>
+            <translation>下载速度快，需要 CDK。</translation>
+        </message>
+        <message>
+            <source>Free, may be slow or unreachable in some regions.</source>
+            <translation>免费，在部分地区可能较慢或无法访问。</translation>
+        </message>
+        <message>
+            <source>Enter a CD-KEY, or choose another source.</source>
+            <translation>请输入 CDK，或选择其他更新源。</translation>
         </message>
     </context>
 </TS>

@@ -1,5 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
-<!DOCTYPE TS>
+<?xml version='1.0' encoding='utf-8'?>
 <TS version="2.1" language="en_US" sourcelanguage="en_US">
     <context>
         <name>@default</name>
@@ -101,6 +100,10 @@
         <message>
             <source>Azur Promilia</source>
             <translation>Azur Promilia</translation>
+        </message>
+        <message>
+            <source>Update source</source>
+            <translation>Update source</translation>
         </message>
     </context>
     <context>
@@ -4248,6 +4251,172 @@ Critical: sound even in silent mode</translation>
         <message>
             <source>game: {title} {width}x{height}</source>
             <translation>game: {title} {width}x{height}</translation>
+        </message>
+        <message>
+            <source>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</source>
+            <translation>This Windows account has no password, and Windows lets accounts without a password sign in only at the computer itself, not to a child session. Set a password for your Windows account, then start again.</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service restarted. Reconnecting to the child session...</source>
+            <translation>The Remote Desktop service restarted. Reconnecting to the child session...</translation>
+        </message>
+        <message>
+            <source>The Remote Desktop service did not restart. Start the child session again later.</source>
+            <translation>The Remote Desktop service did not restart. Start the child session again later.</translation>
+        </message>
+    </context>
+    <context>
+        <name>MirrorChyanCard</name>
+        <message>
+            <source>MirrorChyan</source>
+            <translation>MirrorChyan</translation>
+        </message>
+        <message>
+            <source>Download server</source>
+            <translation>Download server</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has expired.</source>
+            <translation>The CD-KEY has expired.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is invalid.</source>
+            <translation>The CD-KEY is invalid.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has reached today's download limit.</source>
+            <translation>The CD-KEY has reached today's download limit.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is not for this app.</source>
+            <translation>The CD-KEY is not for this app.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is blocked.</source>
+            <translation>The CD-KEY is blocked.</translation>
+        </message>
+        <message>
+            <source>MirrorChyan did not accept the CD-KEY (code {code}).</source>
+            <translation>MirrorChyan did not accept the CD-KEY (code {code}).</translation>
+        </message>
+        <message>
+            <source>MirrorChyan CD-KEY</source>
+            <translation>MirrorChyan CD-KEY</translation>
+        </message>
+        <message>
+            <source>Buy CD-KEY</source>
+            <translation>Buy CD-KEY</translation>
+        </message>
+        <message>
+            <source>Checking the CD-KEY…</source>
+            <translation>Checking the CD-KEY…</translation>
+        </message>
+        <message>
+            <source>Could not reach MirrorChyan: {error}</source>
+            <translation>Could not reach MirrorChyan: {error}</translation>
+        </message>
+        <message>
+            <source>CD-KEY saved, valid until {date}.</source>
+            <translation>CD-KEY saved, valid until {date}.</translation>
+        </message>
+        <message>
+            <source>CD-KEY saved.</source>
+            <translation>CD-KEY saved.</translation>
+        </message>
+        <message>
+            <source>Download updates from</source>
+            <translation>Download updates from</translation>
+        </message>
+        <message>
+            <source>Save</source>
+            <translation>Save</translation>
+        </message>
+        <message>
+            <source>A CD-KEY is saved; enter another to replace it</source>
+            <translation>A CD-KEY is saved; enter another to replace it</translation>
+        </message>
+        <message>
+            <source>MirrorChyan needs a CD-KEY to download updates; without one, updates download from the next source.</source>
+            <translation>MirrorChyan needs a CD-KEY to download updates; without one, updates download from the next source.</translation>
+        </message>
+        <message>
+            <source>A MirrorChyan CD-KEY is saved.</source>
+            <translation>A MirrorChyan CD-KEY is saved.</translation>
+        </message>
+    </context>
+    <context>
+        <name>UpdateSourceDialog</name>
+        <message>
+            <source>MirrorChyan</source>
+            <translation>MirrorChyan</translation>
+        </message>
+        <message>
+            <source>Download server</source>
+            <translation>Download server</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has expired.</source>
+            <translation>The CD-KEY has expired.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is invalid.</source>
+            <translation>The CD-KEY is invalid.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY has reached today's download limit.</source>
+            <translation>The CD-KEY has reached today's download limit.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is not for this app.</source>
+            <translation>The CD-KEY is not for this app.</translation>
+        </message>
+        <message>
+            <source>The CD-KEY is blocked.</source>
+            <translation>The CD-KEY is blocked.</translation>
+        </message>
+        <message>
+            <source>MirrorChyan did not accept the CD-KEY (code {code}).</source>
+            <translation>MirrorChyan did not accept the CD-KEY (code {code}).</translation>
+        </message>
+        <message>
+            <source>MirrorChyan CD-KEY</source>
+            <translation>MirrorChyan CD-KEY</translation>
+        </message>
+        <message>
+            <source>Buy CD-KEY</source>
+            <translation>Buy CD-KEY</translation>
+        </message>
+        <message>
+            <source>Checking the CD-KEY…</source>
+            <translation>Checking the CD-KEY…</translation>
+        </message>
+        <message>
+            <source>Could not reach MirrorChyan: {error}</source>
+            <translation>Could not reach MirrorChyan: {error}</translation>
+        </message>
+        <message>
+            <source>Choose the update source</source>
+            <translation>Choose the update source</translation>
+        </message>
+        <message>
+            <source>Where should updates be downloaded from? You can change this later on the About page.</source>
+            <translation>Where should updates be downloaded from? You can change this later on the About page.</translation>
+        </message>
+        <message>
+            <source>Confirm</source>
+            <translation>Confirm</translation>
+        </message>
+        <message>
+            <source>Fast downloads, needs a CD-KEY.</source>
+            <translation>Fast downloads, needs a CD-KEY.</translation>
+        </message>
+        <message>
+            <source>Free, may be slow or unreachable in some regions.</source>
+            <translation>Free, may be slow or unreachable in some regions.</translation>
+        </message>
+        <message>
+            <source>Enter a CD-KEY, or choose another source.</source>
+            <translation>Enter a CD-KEY, or choose another source.</translation>
         </message>
     </context>
 </TS>
