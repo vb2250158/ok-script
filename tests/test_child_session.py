@@ -1594,6 +1594,31 @@ class TestChildSessionLauncher(unittest.TestCase):
         self.assertEqual('uac ok', msg)
         host_uac.assert_called_once_with(5, r'E:\proj', elevate=False)
 
+    def test_launch_skips_service_account_tokens(self):
+        import win32api
+        import win32con
+        import win32security
+        from ok.child_session import launcher
+        handle = win32security.OpenProcessToken(win32api.GetCurrentProcess(), win32con.TOKEN_QUERY)
+        self.addCleanup(handle.Close)
+        token = launcher.wintypes.HANDLE(int(handle))
+        self.assertRegex(launcher._token_user_sid(token), r'^S-1-')
+
+        with patch.object(launcher, '_advapi32') as advapi, patch.object(launcher, '_kernel32'), \
+                patch.object(launcher, '_create_process_as_user', return_value=(True, 7, 'started')) as create:
+            advapi.return_value.DuplicateTokenEx.return_value = True
+            for sid in ('S-1-5-18', 'S-1-5-19', 'S-1-5-20'):
+                with self.subTest(sid=sid), patch.object(launcher, '_token_user_sid', return_value=sid):
+                    ok, pid, msg = launcher._launch_from_token(token, 5, 'agent', 'C:\\', elevate=False)
+                    self.assertEqual((False, 0), (ok, pid))
+                    self.assertIn(sid, msg)
+            with patch.object(launcher, '_token_user_sid', side_effect=OSError('denied')):
+                self.assertFalse(launcher._launch_from_token(token, 5, 'agent', 'C:\\', elevate=False)[0])
+            create.assert_not_called()
+            with patch.object(launcher, '_token_user_sid', return_value='S-1-5-21-1-2-3-1001'):
+                self.assertTrue(launcher._launch_from_token(token, 5, 'agent', 'C:\\', elevate=False)[0])
+            create.assert_called_once()
+
     def test_credentials_load_for_connect_falls_back_to_termsrv(self):
         from ok.child_session import credentials
 
@@ -1603,6 +1628,28 @@ class TestChildSessionLauncher(unittest.TestCase):
         with patch.object(credentials, '_read_target', side_effect=fake_read), \
                 patch.object(credentials, '_read_fallback', return_value=None):
             self.assertEqual(('LOCAL\\alice', 'pw'), credentials.load_for_connect())
+
+    def test_agent_measures_windows_in_physical_pixels(self):
+        import subprocess
+        import sys
+        import tempfile
+        script = (
+            "import ctypes, sys\n"
+            "from unittest.mock import patch\n"
+            "from ok.child_session import agent\n"
+            "def run(*args, **kwargs):\n"
+            "    value = ctypes.c_int(-1)\n"
+            "    ctypes.windll.shcore.GetProcessDpiAwareness(None, ctypes.byref(value))\n"
+            "    return 40 + value.value\n"
+            "with patch.object(agent, '_boot_log'), patch('ok.child_session.agent_server.run', run):\n"
+            "    sys.exit(agent.main(['--project', sys.argv[1]]))\n")
+        root = os.path.dirname(os.path.dirname(os.path.abspath(host.__file__)))
+        env = {**os.environ, 'PYTHONPATH': os.path.dirname(root)}
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+            done = subprocess.run([sys.executable, '-c', script, folder], env=env, capture_output=True, timeout=60,
+                                  creationflags=0x08000000)
+        # 40 + PROCESS_PER_MONITOR_DPI_AWARE
+        self.assertEqual(42, done.returncode, done.stderr.decode('utf-8', 'replace')[-1500:])
 
     def test_agent_cli_launch_helper_mode(self):
         from ok.child_session import agent
