@@ -1,8 +1,49 @@
+import runpy
+import subprocess
+import sys
 import tomllib
 from pathlib import Path
+from unittest.mock import Mock
+
+import pytest
 
 
 ROOT = Path(__file__).parents[1]
+
+
+@pytest.mark.parametrize("explicit, archived, checkout, expected", [
+    (None, None, True, "3.0.37+g0123456789ab"),
+    (None, None, False, "3.0.37+source"),
+    (None, "3.0.37", False, "3.0.37"),
+    ("3.0.38", "3.0.37", False, "3.0.38"),
+    ("0.0.0.dev42", None, True, "0.0.0.dev42"),
+])
+def test_build_version_without_project_imports_or_network(tmp_path, monkeypatch, explicit, archived, checkout, expected):
+    import setuptools
+
+    setup_py = tmp_path / "setup.py"
+    setup_py.write_bytes((ROOT / "setup.py").read_bytes())
+    if checkout:
+        (tmp_path / ".git").mkdir()
+    if archived:
+        (tmp_path / "PKG-INFO").write_text(f"Name: ok-script\nVersion: {archived}\n\n", encoding="utf-8")
+    monkeypatch.delenv("OK_SCRIPT_BUILD_NATIVE", raising=False)
+    monkeypatch.delenv("OK_SCRIPT_BUILD_VERSION", raising=False)
+    if explicit:
+        monkeypatch.setenv("OK_SCRIPT_BUILD_VERSION", explicit)
+    monkeypatch.setitem(sys.modules, "get_pypi_latest_version", None)
+    monkeypatch.setitem(sys.modules, "requests", None)
+    git = Mock(return_value="0123456789abcdef0123456789abcdef01234567\n")
+    monkeypatch.setattr(subprocess, "check_output", git)
+    setup = Mock()
+    monkeypatch.setattr(setuptools, "setup", setup)
+    runpy.run_path(str(setup_py))
+    assert setup.call_args.kwargs["version"] == expected
+    if checkout and not explicit:
+        assert git.call_args.args[0] == ["git", "--git-dir", str(tmp_path.resolve() / ".git"),
+                                         "rev-parse", "--verify", "HEAD"]
+    else:
+        git.assert_not_called()
 
 
 def test_pyproject_profiles_are_consistent_and_headless_by_default():

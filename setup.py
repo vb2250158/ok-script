@@ -1,6 +1,8 @@
 import os
+from email.parser import BytesHeaderParser
 from pathlib import Path
 import shutil
+import subprocess
 import setuptools
 from setuptools.command.build_py import build_py
 
@@ -30,16 +32,30 @@ class BuildPyWithSkills(build_py):
 
 os.environ["PYTHONIOENCODING"] = "utf-8"
 
-VERSION_NUM = os.environ.get('OK_SCRIPT_BUILD_VERSION')
-if VERSION_NUM:
-    print(f'building explicit version {VERSION_NUM}')
-else:
-    from get_pypi_latest_version import GetPyPiLatestVersion
 
-    obtainer = GetPyPiLatestVersion()
-    latest_version = obtainer("ok-script")
-    VERSION_NUM = obtainer.version_add_one(latest_version, add_patch=True)
-    print(f'latest_version is {latest_version} new version is {VERSION_NUM}')
+def build_version():
+    if version := os.environ.get('OK_SCRIPT_BUILD_VERSION'):
+        return version
+    # Preserve the original release version when building a wheel from an sdist.
+    metadata = Path(__file__).with_name('PKG-INFO')
+    if metadata.is_file():
+        with metadata.open('rb') as stream:
+            version = BytesHeaderParser().parse(stream).get('Version')
+        if not version:
+            raise ValueError('Missing Version in PKG-INFO')
+        return version
+    # Keep this base aligned with the upstream release integrated by the fork.
+    base = '3.0.37'
+    git_dir = Path(__file__).resolve().parent / '.git'
+    if git_dir.exists():
+        # Pin the repository explicitly so an enclosing checkout cannot supply its HEAD.
+        revision = subprocess.check_output(
+            ['git', '--git-dir', str(git_dir), 'rev-parse', '--verify', 'HEAD'],
+            text=True, timeout=10,
+        ).strip()
+        return f'{base}+g{revision[:12]}'
+    return f'{base}+source'
+
 
 extensions = []
 if os.environ.get("OK_SCRIPT_BUILD_NATIVE") == "1":
@@ -51,4 +67,4 @@ if os.environ.get("OK_SCRIPT_BUILD_NATIVE") == "1":
     native = runpy.run_path(str(Path(__file__).parent / "native" / "setup.py"))
     extensions.append(native["extension"](bundled=True))
 
-setuptools.setup(version=VERSION_NUM, cmdclass={'build_py': BuildPyWithSkills}, ext_modules=extensions)
+setuptools.setup(version=build_version(), cmdclass={'build_py': BuildPyWithSkills}, ext_modules=extensions)
