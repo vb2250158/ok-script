@@ -12,8 +12,8 @@ ROOT = Path(__file__).parents[1]
 
 
 @pytest.mark.parametrize("explicit, archived, checkout, expected", [
-    (None, None, True, "3.0.37+g0123456789ab"),
-    (None, None, False, "3.0.37+source"),
+    (None, None, True, "3.0.39+g0123456789ab"),
+    (None, None, False, "3.0.39+source"),
     (None, "3.0.37", False, "3.0.37"),
     ("3.0.38", "3.0.37", False, "3.0.38"),
     ("0.0.0.dev42", None, True, "0.0.0.dev42"),
@@ -52,7 +52,10 @@ def test_pyproject_profiles_are_consistent_and_headless_by_default():
     extras = project["optional-dependencies"]
     groups = metadata["dependency-groups"]
 
-    assert set(extras) == {"default", "qt", "adb", "ocr", "dev"}
+    assert set(extras) == {"default", "qt", "adb", "ocr", "dev", "macos"}
+    assert extras["macos"] and all(
+        dep.startswith("pyobjc-framework-") and dep.endswith("sys_platform == 'darwin'")
+        for dep in extras["macos"])
     assert extras == groups
     assert extras["adb"] == ["adbutils>=2.2.1"]
     assert extras["ocr"] == ["onnxocr-ppocrv6"]
