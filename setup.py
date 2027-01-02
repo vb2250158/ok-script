@@ -45,7 +45,7 @@ def build_version():
             raise ValueError('Missing Version in PKG-INFO')
         return version
     # Keep this base aligned with the upstream release integrated by the fork.
-    base = '3.0.39'
+    base = '3.0.40'
     git_dir = Path(__file__).resolve().parent / '.git'
     if git_dir.exists():
         # Pin the repository explicitly so an enclosing checkout cannot supply its HEAD.

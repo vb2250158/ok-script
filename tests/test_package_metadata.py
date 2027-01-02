@@ -12,8 +12,8 @@ ROOT = Path(__file__).parents[1]
 
 
 @pytest.mark.parametrize("explicit, archived, checkout, expected", [
-    (None, None, True, "3.0.39+g0123456789ab"),
-    (None, None, False, "3.0.39+source"),
+    (None, None, True, "3.0.40+g0123456789ab"),
+    (None, None, False, "3.0.40+source"),
     (None, "3.0.37", False, "3.0.37"),
     ("3.0.38", "3.0.37", False, "3.0.38"),
     ("0.0.0.dev42", None, True, "0.0.0.dev42"),
